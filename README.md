@@ -128,3 +128,9 @@ app/src/main/res/   الأيقونة والنصوص / icons and strings
 ### Stack
 
 Kotlin · Jetpack Compose (Material 3) · minSdk 26 · targetSdk 34 · Gradle 8.7 · AGP 8.5.2
+
+---
+
+## الترخيص / License
+
+MIT — شوف [LICENSE](LICENSE) / see [LICENSE](LICENSE).
