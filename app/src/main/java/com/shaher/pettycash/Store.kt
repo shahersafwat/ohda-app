@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONObject
+import java.io.File
 
 class AppStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("petty_cash_v2", Context.MODE_PRIVATE)
@@ -112,6 +113,16 @@ class AppStore(private val context: Context) {
         save(ledger)
     }
 
+    /** The first "استلمت عهدة" on a fresh app is the advance he starts with: it sets the opening
+     *  balance instead of adding a log entry. Every later one is a normal addition. */
+    fun receiveAdvance(amount: Double, purpose: String = "عهدة") {
+        if (ledger.entries.isEmpty() && ledger.openingAmount <= 0.0) {
+            setOpeningBalance(amount)
+        } else {
+            addTopUp(amount, purpose)
+        }
+    }
+
     fun addTopUp(amount: Double, purpose: String = "عهدة") {
         update { it.copy(entries = it.entries + Entry(kind = EntryKind.TOPUP, amount = amount, purpose = purpose)) }
     }
@@ -135,5 +146,12 @@ class AppStore(private val context: Context) {
 
     fun deleteEntry(entry: Entry) {
         update { l -> l.copy(entries = l.entries.filterNot { it.id == entry.id }) }
+    }
+
+    /** Wipes every entry and the opening balance, plus the saved receipt photos: back to a first-run app. */
+    fun resetAll() {
+        ledger = Ledger()
+        prefs.edit().putString("ledger", Ledger().toJson().toString()).apply()
+        runCatching { File(context.filesDir, "receipts").listFiles()?.forEach { it.delete() } }
     }
 }

@@ -8,6 +8,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
@@ -41,7 +44,9 @@ class ScreenshotTest {
     }
 
     private fun shoot(name: String) {
-        rule.waitForIdle()
+        // A focused text field keeps a blinking cursor animating forever, so the top-up tests pause
+        // the clock; waiting for idle against a paused clock would spin until Espresso times out.
+        if (rule.mainClock.autoAdvance) rule.waitForIdle()
         capture(name)
     }
 
@@ -91,6 +96,101 @@ class ScreenshotTest {
         rule.onNodeWithContentDescription("الإعدادات").performClick()
         rule.mainClock.advanceTimeBy(500)
         shoot("v4_settings_ar_dark")
+    }
+
+    @Test
+    fun settingsResetRow() {
+        val s = store(ThemeMode.DARK)
+        content(s)
+        rule.mainClock.advanceTimeBy(400)
+        rule.onNodeWithContentDescription("الإعدادات").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        shoot("v27_settings_reset_row")
+    }
+
+    @Test
+    fun settingsResetDialog() {
+        val s = store(ThemeMode.DARK)
+        content(s)
+        rule.mainClock.advanceTimeBy(400)
+        rule.onNodeWithContentDescription("الإعدادات").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("إعادة تعيين التطبيق").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        shoot("v27_settings_reset_dialog")
+    }
+
+    @Test
+    fun resetClearsEverything() {
+        val s = store(ThemeMode.DARK)
+        content(s)
+        rule.mainClock.advanceTimeBy(400)
+        rule.onNodeWithContentDescription("الإعدادات").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("إعادة تعيين التطبيق").performClick()
+        rule.mainClock.advanceTimeBy(400)
+        rule.onNodeWithText("مسح الكل").performClick()
+        rule.mainClock.advanceTimeBy(700)
+        org.junit.Assert.assertTrue("entries left: " + s.ledger.entries.size, s.ledger.entries.isEmpty())
+        org.junit.Assert.assertEquals(0.0, s.ledger.openingAmount, 0.001)
+        org.junit.Assert.assertEquals(0.0, s.ledger.remaining, 0.001)
+        shoot("v27_after_reset_main")
+    }
+
+    @Test
+    fun settingsLightTheme() {
+        val s = store(ThemeMode.LIGHT)
+        content(s)
+        rule.mainClock.advanceTimeBy(400)
+        rule.onNodeWithContentDescription("الإعدادات").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        shoot("v27_settings_light")
+    }
+
+    @Test
+    fun settingsSystemTheme() {
+        val s = store(ThemeMode.SYSTEM)
+        content(s)
+        rule.mainClock.advanceTimeBy(400)
+        rule.onNodeWithContentDescription("الإعدادات").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        shoot("v27_settings_system")
+    }
+
+    @Test
+    fun topUpDialog() {
+        val s = store(ThemeMode.DARK)
+        content(s)
+        rule.mainClock.autoAdvance = false
+        rule.mainClock.advanceTimeBy(700)
+        rule.onNodeWithText("استلمت عهدة").performClick()
+        rule.mainClock.advanceTimeBy(600)
+        shoot("v27_topup_dialog")
+    }
+
+    @Test
+    fun openingDialog() {
+        val s = store(ThemeMode.DARK)
+        content(s)
+        rule.mainClock.autoAdvance = false
+        rule.mainClock.advanceTimeBy(700)
+        rule.onNodeWithTag("openingLine").performClick()
+        rule.mainClock.advanceTimeBy(600)
+        shoot("v27_opening_dialog")
+    }
+
+    @Test
+    fun firstReceiptDialog() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val s = AppStore(ctx)
+        s.setTheme(ThemeMode.DARK)
+        content(s)
+        rule.mainClock.autoAdvance = false
+        rule.mainClock.advanceTimeBy(700)
+        shoot("v27_empty_state")
+        rule.onNodeWithText("استلمت عهدة").performClick()
+        rule.mainClock.advanceTimeBy(600)
+        shoot("v27_first_receipt_dialog")
     }
 
     @Test

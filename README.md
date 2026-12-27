@@ -8,9 +8,9 @@ An Android app for tracking a work cash advance and the expenses spent from it. 
 
 ## تحميل التطبيق / Download
 
-آخر نسخة جاهزة للتثبيت: **v2.5** (versionCode 7) — من صفحة [Releases](../../releases).
+آخر نسخة جاهزة للتثبيت: **v2.7** (versionCode 9) — من صفحة [Releases](../../releases).
 
-Latest installable build: **v2.5** (versionCode 7) — from the [Releases](../../releases) page.
+Latest installable build: **v2.7** (versionCode 9) — from the [Releases](../../releases) page.
 
 ## بالعربي
 

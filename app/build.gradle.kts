@@ -12,8 +12,8 @@ android {
         applicationId = "com.shaher.pettycash"
         minSdk = 26
         targetSdk = 34
-        versionCode = 7
-        versionName = "2.5"
+        versionCode = 9
+        versionName = "2.7"
     }
 
     // Release signing is optional: point PETTYCASH_KEYSTORE at a keystore, or drop a

@@ -48,6 +48,10 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -378,13 +382,23 @@ fun MainScreen(store: AppStore, onSettings: () -> Unit) {
         )
     }
 
+    // On a brand-new app the first "استلمت عهدة" is the advance he starts with, so it sets the
+    // opening balance instead of adding a log entry. Every later one is a normal addition.
+    val firstReceiptSetsOpening = ledger.entries.isEmpty() && ledger.openingAmount <= 0.0
     if (showTopUp) {
         AmountDialog(
             title = t("استلمت عهدة", "Advance received"),
-            hint = t("اكتب المبلغ اللي استلمته", "Enter the amount you received"),
+            hint = if (firstReceiptSetsOpening) {
+                t(
+                    "اكتب المبلغ اللي استلمته. هيتسجل كرصيد افتتاحي لأنه أول استلام.",
+                    "Enter the amount you received. It is saved as your opening balance, since it is the first one."
+                )
+            } else {
+                t("اكتب المبلغ اللي استلمته", "Enter the amount you received")
+            },
             onDismiss = { showTopUp = false },
             onConfirm = { amount ->
-                store.addTopUp(amount, Loc.pick("عهدة", "Advance"))
+                store.receiveAdvance(amount, Loc.pick("عهدة", "Advance"))
                 showTopUp = false
             }
         )
@@ -565,7 +579,10 @@ fun EmptyState() {
         Text(t("مفيش حركة لسه", "No entries yet"), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = extra.text)
         Spacer(Modifier.height(4.dp))
         Text(
-            t("ابدأ بـ \"استلمت عهدة\" وبعدها سجّل كل مصروف", "Start with \"Advance received\", then log each expense"),
+            t(
+                "ابدأ بـ \"استلمت عهدة\" — أول مبلغ بيتسجل كرصيد افتتاحي، وبعدها سجّل كل مصروف",
+                "Start with \"Advance received\" — the first amount becomes your opening balance, then log each expense"
+            ),
             fontSize = 10.5.sp,
             color = extra.textMuted,
             textAlign = TextAlign.Center
@@ -901,16 +918,26 @@ fun AmountDialog(
                 Text(hint, fontSize = 12.5.sp)
                 Spacer(Modifier.height(10.dp))
                 AmountInput(text, onValueChange = { text = it })
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    Text("EGP", fontSize = 10.5.sp, color = LocalExtra.current.textMuted)
-                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { if (amount > 0.0) onConfirm(amount) }, enabled = amount > 0.0) { Text(t("حفظ", "Save")) }
+            Button(
+                onClick = { if (amount > 0.0) onConfirm(amount) },
+                enabled = amount > 0.0,
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text(t("حفظ", "Save"), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(t("إلغاء", "Cancel")) } }
     )
+}
+
+/** Sun / moon / auto icon that shows which theme is active. */
+fun themeIcon(mode: ThemeMode): ImageVector = when (mode) {
+    ThemeMode.SYSTEM -> Icons.Rounded.BrightnessAuto
+    ThemeMode.LIGHT -> Icons.Rounded.LightMode
+    ThemeMode.DARK -> Icons.Rounded.DarkMode
 }
 
 @Composable
@@ -957,6 +984,7 @@ fun SettingsScreen(store: AppStore, onBack: () -> Unit) {
     val s = store.settings
     var showLang by remember { mutableStateOf(false) }
     var showColor by remember { mutableStateOf(false) }
+    var showReset by remember { mutableStateOf(false) }
     val now = System.currentTimeMillis()
 
     Column(Modifier.fillMaxSize().background(extra.bg)) {
@@ -979,7 +1007,7 @@ fun SettingsScreen(store: AppStore, onBack: () -> Unit) {
                 fontSize = 11.sp,
                 color = extra.textMuted,
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.End
+                textAlign = TextAlign.Start
             )
             Spacer(Modifier.height(10.dp))
             Column(
@@ -990,7 +1018,7 @@ fun SettingsScreen(store: AppStore, onBack: () -> Unit) {
                     .border(1.dp, extra.line, RoundedCornerShape(18.dp))
             ) {
                 SettingRow(
-                    Icons.Rounded.Palette,
+                    themeIcon(s.theme),
                     t("السمة", "Theme"),
                     when (s.theme) {
                         ThemeMode.SYSTEM -> t("افتراضي النظام", "System default")
@@ -1022,6 +1050,54 @@ fun SettingsScreen(store: AppStore, onBack: () -> Unit) {
                         " (" + Fmt.clock(now) + ")"
                 ) {
                     store.setTimeStyle(s.timeStyle.next())
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            Text(
+                t("البيانات", "Data"),
+                fontSize = 11.sp,
+                color = extra.textMuted,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Start
+            )
+            Spacer(Modifier.height(10.dp))
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(extra.card)
+                    .border(1.dp, extra.line, RoundedCornerShape(18.dp))
+            ) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { showReset = true }
+                        .padding(horizontal = 12.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(extra.redSoft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.RestartAlt, null, Modifier.size(21.dp), tint = extra.red)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            t("إعادة تعيين التطبيق", "Reset app"),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = extra.text
+                        )
+                        Text(
+                            t("يمسح كل الحركات والرصيد الافتتاحي", "Clears all entries and the opening balance"),
+                            fontSize = 10.5.sp,
+                            color = extra.textMuted
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -1057,6 +1133,34 @@ fun SettingsScreen(store: AppStore, onBack: () -> Unit) {
             onPick = { accent ->
                 store.setAccent(accent)
                 showColor = false
+            }
+        )
+    }
+
+    if (showReset) {
+        AlertDialog(
+            onDismissRequest = { showReset = false },
+            title = { Text(t("إعادة تعيين التطبيق؟", "Reset the app?"), fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    t(
+                        "هيتم مسح كل الحركات (" + store.ledger.entries.size + ") والرصيد الافتتاحي (" +
+                            Fmt.money(store.ledger.openingAmount) + " ج.م) نهائي، والتطبيق يرجع زي أول مرة. مفيش رجوع في الخطوة دي.",
+                        "This deletes all entries (" + store.ledger.entries.size + ") and the opening balance (" +
+                            Fmt.money(store.ledger.openingAmount) + " EGP) for good, and the app goes back to a first-run state. This cannot be undone."
+                    ),
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    store.resetAll()
+                    showReset = false
+                    onBack()
+                }) { Text(t("مسح الكل", "Delete all"), color = extra.red) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReset = false }) { Text(t("إلغاء", "Cancel")) }
             }
         )
     }
